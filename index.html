@@ -1,0 +1,170 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>GymTrack</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101318;color:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,sans-serif}
+header{padding:22px;background:#171c26;position:sticky;top:0;z-index:5}
+h1{margin:0;font-size:27px}
+header p{color:#9ca3af;margin:5px 0 0}
+nav{display:flex;background:#171c26;gap:8px;padding:10px;position:sticky;top:77px;z-index:4}
+nav button{flex:1;padding:12px;border:0;border-radius:12px;background:#303948;color:white;font-weight:bold}
+nav button.active{background:#2563eb}
+main{padding:14px;max-width:700px;margin:auto}
+.card{background:#1b222d;border:1px solid #303b4c;border-radius:16px;padding:15px;margin:12px 0}
+h2{margin-top:5px}
+h3{margin:10px 0}
+button{cursor:pointer}
+.primary{width:100%;background:#2563eb;color:white;border:0;padding:13px;border-radius:12px;font-weight:bold;margin-top:10px}
+.secondary{background:#303948;color:white;border:0;padding:10px;border-radius:10px}
+input,select{background:#101720;color:white;border:1px solid #394455;border-radius:10px;padding:10px;width:100%}
+.exercise{padding:12px 0;border-top:1px solid #303948}
+.set{display:grid;grid-template-columns:30px 1fr 1fr 42px;gap:7px;align-items:center;margin:7px 0}
+.set input{min-width:0}
+.set button{border:0;background:#303948;color:white;border-radius:10px;padding:10px}
+.set button.done{background:#16a34a}
+.small{color:#9ca3af;font-size:13px}
+.hidden{display:none}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+</style>
+</head>
+<body>
+<header>
+<h1>🏋️ GymTrack</h1>
+<p>Allenamenti e progressi</p>
+</header>
+<nav>
+<button class="active" onclick="show('workout',this)">Allenamento</button>
+<button onclick="show('history',this)">Storico</button>
+<button onclick="show('library',this)">Esercizi</button>
+</nav>
+<main>
+<section id="workout">
+<div class="card">
+<h2 id="routineTitle">Push</h2>
+<select id="routine" onchange="render()">
+<option>Push</option><option>Pull</option><option>Legs</option>
+</select>
+<div id="exercises"></div>
+<button class="primary" onclick="saveWorkout()">Salva allenamento</button>
+</div>
+</section>
+<section id="history" class="hidden">
+<div class="card"><h2>Storico</h2><div id="historyContent"></div>
+<button class="secondary" onclick="clearHistory()">Cancella storico</button></div>
+</section>
+<section id="library" class="hidden">
+<div class="card"><h2>Biblioteca</h2><div id="libraryContent"></div>
+<hr style="border-color:#303948;margin:20px 0">
+<h3>Aggiungi esercizio</h3>
+<input id="customName" placeholder="Nome esercizio">
+<select id="customGroup" style="margin-top:8px">
+<option>Push</option><option>Pull</option><option>Legs</option>
+</select>
+<button class="primary" onclick="addCustom()">Aggiungi esercizio</button>
+</div>
+</section>
+</main>
+<script>
+const base={
+Push:[["Chest press",3],["Chest press inclinata",2],["Shoulder press",2],["Alzate laterali",2],["Pushdown cavo",2]],
+Pull:[["Lat machine",3],["Pulley seduto",3],["Reverse fly",2],["Curl manubri",2],["Wrist curl leggero",2]],
+Legs:[["Leg press",3],["Leg extension",2],["Leg curl",3],["Calf machine",3],["Crunch machine",2],["Reverse crunch",2]]
+};
+let custom=JSON.parse(localStorage.getItem("gtcustom")||"[]");
+let history=JSON.parse(localStorage.getItem("gthistory")||"[]");
+let currentExercises={};
+function show(id,btn){
+document.querySelectorAll("main section").forEach(s=>s.classList.add("hidden"));
+document.getElementById(id).classList.remove("hidden");
+document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+btn.classList.add("active");
+if(id==="history")drawHistory();
+if(id==="library")drawLibrary();
+}
+function getList(){
+let r=document.getElementById("routine").value;
+return [...base[r],...custom.filter(x=>x.group===r).map(x=>[x.name,x.sets||3])];
+}
+function render(){
+let r=document.getElementById("routine").value;
+document.getElementById("routineTitle").textContent=r;
+let list=document.getElementById("exercises");
+list.innerHTML="";
+getList().forEach(([name,count],idx)=>{
+let ex=document.createElement("div");ex.className="exercise";
+ex.innerHTML=`<h3>${name}</h3>`;
+for(let i=1;i<=count;i++){
+ex.innerHTML+=`<div class="set">
+<span>${i}</span>
+<input type="number" inputmode="decimal" placeholder="kg">
+<input type="number" inputmode="numeric" placeholder="rip.">
+<button onclick="this.classList.toggle('done')">✓</button>
+</div>`;
+}
+list.appendChild(ex);
+});
+}
+function saveWorkout(){
+let entries=[];
+document.querySelectorAll("#exercises .exercise").forEach(ex=>{
+let sets=[...ex.querySelectorAll(".set")].map(s=>({
+kg:s.querySelectorAll("input")[0].value,
+reps:s.querySelectorAll("input")[1].value,
+done:s.querySelector("button").classList.contains("done")
+})).filter(s=>s.kg||s.reps||s.done);
+if(sets.length)entries.push({name:ex.querySelector("h3").textContent,sets});
+});
+if(!entries.length){alert("Inserisci almeno una serie.");return;}
+history.push({routine:document.getElementById("routine").value,date:new Date().toLocaleString("it-IT"),entries});
+localStorage.setItem("gthistory",JSON.stringify(history));
+alert("Allenamento salvato!");
+}
+function drawHistory(){
+let el=document.getElementById("historyContent");
+el.innerHTML=history.length?"":"<p class='small'>Nessun allenamento salvato.</p>";
+history.slice().reverse().forEach(h=>{
+let d=document.createElement("div");d.className="card";
+d.innerHTML=`<b>${h.routine}</b><p class="small">${h.date}</p>`;
+let det=document.createElement("details");
+det.innerHTML="<summary>Visualizza dettagli</summary>";
+h.entries.forEach(e=>{
+let p=document.createElement("p");
+p.textContent=e.name+": "+e.sets.map(s=>`${s.kg||"-"} kg × ${s.reps||"-"}${s.done?" ✓":""}`).join(" | ");
+det.appendChild(p);
+});
+d.appendChild(det);el.appendChild(d);
+});
+}
+function clearHistory(){
+if(confirm("Cancellare tutto lo storico?")){
+history=[];localStorage.setItem("gthistory","[]");drawHistory();
+}
+}
+function drawLibrary(){
+let el=document.getElementById("libraryContent");el.innerHTML="";
+Object.keys(base).forEach(g=>{
+let h=document.createElement("h3");h.textContent=g;el.appendChild(h);
+base[g].concat(custom.filter(x=>x.group===g).map(x=>[x.name,x.sets||3])).forEach(e=>{
+let p=document.createElement("p");p.textContent=e[0];el.appendChild(p);
+});
+});
+}
+function addCustom(){
+let name=document.getElementById("customName").value.trim();
+let group=document.getElementById("customGroup").value;
+if(!name){alert("Scrivi il nome dell'esercizio.");return;}
+custom.push({name,group,sets:3});
+localStorage.setItem("gtcustom",JSON.stringify(custom));
+document.getElementById("customName").value="";
+drawLibrary();
+}
+render();
+</script>
+</body>
+</html>
